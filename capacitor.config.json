@@ -1,0 +1,1 @@
+{"appId":"com.kinphim.app","appName":"KinPhim","backgroundColor":"#0b0e14","ios":{"allowsLinkPreview":false,"contentInset":"automatic"},"plugins":{"CapacitorHttp":{"enabled":true}},"webDir":"dist"}
