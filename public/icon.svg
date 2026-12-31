@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KinPhim">
+  <defs>
+    <linearGradient id="kinphim-k-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="0.55" stop-color="#d9046d"/>
+      <stop offset="1" stop-color="#e50914"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#kinphim-k-g)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="76" stroke-linecap="round">
+    <path d="M182 108 V404"/>
+    <path d="M392 108 L214 252"/>
+    <path d="M232 238 L404 404"/>
+  </g>
+  <path d="M196 206 L196 306 L284 256 Z" fill="url(#kinphim-k-g)"/>
+</svg>
