@@ -6,7 +6,7 @@
 //     so tag_name voi version hien tai, tai asset KinPhim.exe va kiem tra
 //     dung luong + SHA256 + PE hop le truoc khi thay exe cu.
 // Repo da cau hinh san ben duoi; user van doi duoc trong Cai dat.
-export const APP_VERSION = '1.3.4';
+export const APP_VERSION = '1.3.5';
 export const GITHUB_REPO_DEFAULT = 'baohieu5112001/kinphim';
 const REPO_KEY = 'kinphim_github_repo_v1';
 
