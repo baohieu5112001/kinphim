@@ -53,6 +53,79 @@ function setUpdated() {
 }
 const isWatchPage = () => location.hash.startsWith('#/xem/');
 
+// ---- Lich su dieu huong that (1.3.5): nut Quay lai ve dung man hinh
+// truoc kem trang thai (vi tri cuon, tu khoa tim kiem; loc/nguon/ngon
+// ngu da giu o bien global). Chuyen tap cung phim chi thay muc tren
+// cung nen Quay lai trong player ve thang chi tiet phim.
+const normHash = () => location.hash || '#/';
+let navStack = normHash() === '#/'
+  ? [{ hash: '#/', scrollY: 0, searchQuery: '' }]
+  : [{ hash: '#/', scrollY: 0, searchQuery: '' },
+     { hash: normHash(), scrollY: 0, searchQuery: '' }];
+let navBackTarget = null; // hash dang quay lai (khong day them vao stack)
+let pendingScrollRestore = null; // {hash, y}
+const canGoBack = () => navStack.length > 1;
+function goBack() {
+  if (!canGoBack()) {
+    if (normHash() !== '#/') location.hash = '#/';
+    return;
+  }
+  navStack.pop();
+  const prev = navStack[navStack.length - 1];
+  navBackTarget = prev.hash;
+  pendingScrollRestore = { hash: prev.hash, y: prev.scrollY || 0 };
+  if (prev.hash.startsWith('#/tim-kiem')) {
+    preservedSearchQuery = prev.searchQuery || '';
+  }
+  if (normHash() === prev.hash) { navBackTarget = null; render(); restoreScrollSoon(); }
+  else location.hash = prev.hash;
+}
+function restoreScrollSoon() {
+  const p = pendingScrollRestore;
+  if (!p || !p.y) return;
+  [0, 150, 400, 900].forEach((ms) => setTimeout(() => {
+    if (normHash() === p.hash) window.scrollTo(0, p.y);
+  }, ms));
+}
+const watchKeyOf = (h) => {
+  const mm = String(h).match(/^#\/xem\/([^/]+)\/([^/]+)/);
+  return mm ? `${mm[1]}/${mm[2]}` : null;
+};
+function onHashChange() {
+  const h = normHash();
+  if (navBackTarget && h === navBackTarget) {
+    navBackTarget = null;
+    render();
+    restoreScrollSoon();
+    return;
+  }
+  const top = navStack[navStack.length - 1];
+  if (top && top.hash !== h) {
+    top.scrollY = window.scrollY; // luu vi tri cuon cua trang sap roi
+    const input = document.getElementById('search-input');
+    if (input) top.searchQuery = input.value;
+  }
+  if (!top || top.hash === h) { render(); return; }
+  if (watchKeyOf(top.hash) && watchKeyOf(top.hash) === watchKeyOf(h)) {
+    top.hash = h; // chuyen tap/server cung phim: khong day them muc
+  } else {
+    navStack.push({ hash: h, scrollY: 0, searchQuery: '' });
+  }
+  render();
+}
+// Alt+mui ten trai va nut Back cua chuot (button 3) cung quay lai.
+window.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 3) { e.preventDefault(); goBack(); }
+});
+// Moi nut [data-nav-back] (watch-head, overlay player) dung chung goBack.
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-nav-back]');
+  if (el) { e.preventDefault(); goBack(); }
+});
+
 function posterImg(m, cls = '') {
   // Lich su luu ten o "title", danh sach phim o "name": doc ca hai,
   // khong bao gio de thieu truong lam crash trang (loi man hinh den 1.2.0).
@@ -100,6 +173,8 @@ function shell(active, inner) {
   ];
   return `
   <header class="topbar">
+    <button type="button" id="nav-back" class="btn btn-ghost nav-back"
+      title="Quay lại màn hình trước (Alt + ←)" ${canGoBack() ? '' : 'hidden'}>← Quay lại</button>
     <a class="logo" href="#/" aria-label="KinPhim — Trang chủ" title="KinPhim"><svg class="logo-k" viewBox="0 0 512 512" role="img" aria-label="KinPhim"><defs><linearGradient id="kinphim-k-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512"><stop offset="0" stop-color="#7c3aed"/><stop offset="0.55" stop-color="#d9046d"/><stop offset="1" stop-color="#e50914"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#kinphim-k-g)"/><g fill="none" stroke="#ffffff" stroke-width="76" stroke-linecap="round"><path d="M182 108 V404"/><path d="M392 108 L214 252"/><path d="M232 238 L404 404"/></g><path d="M196 206 L196 306 L284 256 Z" fill="url(#kinphim-k-g)"/></svg></a>
     <nav class="topnav">
       ${nav.map(([id, href, label]) =>
@@ -137,6 +212,7 @@ function renderPreservingSearch() {
 }
 
 function bindShell() {
+  document.getElementById('nav-back')?.addEventListener('click', goBack);
   app.querySelectorAll('[data-source]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (source === btn.dataset.source) return;
@@ -969,7 +1045,7 @@ async function pageWatch(src, slug, serverIdx, epIdx) {
   const resumeAt = entry && !entry.finished ? entry.position : 0;
 
   const headHtml = `
-      <a class="btn btn-ghost btn-sm" href="${detailHref({ source: src, slug })}">‹ Chi tiết</a>
+      <button type="button" class="btn btn-ghost btn-sm" data-nav-back title="Quay lại (Alt + ←)">← Quay lại</button>
       <div>
         <h1>${esc(movie.name)}</h1>
         <p class="muted">${esc(server.name)} · ${esc(epLabelOf(ep.name))}${resumeAt > 10 ? ` · Xem tiếp từ ${fmtTime(resumeAt)}` : ''}</p>
@@ -1220,7 +1296,7 @@ function route() {
   if (parts[0] === 'yeu-thich') return pageFavorites();
   return pageHome();
 }
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', onHashChange);
 // Mo lai app luon vao trang chu an toan: khong khoi phuc trang player cu
 // (hash #/xem/... con sot khi dong app giua chung de gay ket/man hinh den).
 if (location.hash.startsWith('#/xem/')) {
