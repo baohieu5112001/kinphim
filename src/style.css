@@ -385,3 +385,7 @@ html,body{overflow-x:hidden}
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:min(92vw,760px);
   background:rgba(23,31,48,.97);border:1px solid rgba(22,163,74,.55);
   border-radius:16px;padding:14px 18px;box-shadow:0 16px 44px rgba(0,0,0,.55)}
+
+/* Nut Quay lai (1.3.5) */
+.nav-back{flex:none;font-weight:800;white-space:nowrap}
+.nf-back{font-weight:800}
