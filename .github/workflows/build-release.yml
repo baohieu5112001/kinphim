@@ -1,0 +1,85 @@
+name: Build va dang Release KinPhim
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag Release (VD v1.3.5). De trong thi lay v<version> trong package.json"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Lay source
+        uses: actions/checkout@v4
+
+      - name: Cai Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Giai ma icon K va player (source day len GitHub dang text base64)
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("build/icon.ico", [Convert]::FromBase64String((Get-Content "build/icon.ico.b64" -Raw)))
+          [IO.File]::WriteAllBytes("electron/icon.png", [Convert]::FromBase64String((Get-Content "electron/icon.png.b64" -Raw)))
+          if (Test-Path "src/player.js.b64.part1") {
+            $b64 = (Get-ChildItem "src/player.js.b64.part*" | Sort-Object Name | ForEach-Object { Get-Content $_.FullName -Raw }) -join ""
+            [IO.File]::WriteAllBytes("src/player.js", [Convert]::FromBase64String($b64))
+          }
+          Write-Host "Icon K va player da san sang"
+
+      - name: Cai thu vien
+        run: npm install
+
+      - name: Chay test
+        run: npm test
+
+      - name: Build KinPhim Portable
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:win:portable
+
+      - name: Chuan bi asset Release
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $built = "release/KinPhim-Portable-$version.exe"
+          if (-not (Test-Path $built)) { throw "Khong thay file build $built" }
+          Copy-Item $built "KinPhim.exe" -Force
+          $hash = (Get-FileHash "KinPhim.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  KinPhim.exe" | Out-File -Encoding ascii "KinPhim.exe.sha256"
+          "VERSION=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "KinPhim $version SHA256 $hash"
+
+      - name: Xac dinh tag Release
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if (-not $tag -and "${{ github.ref_type }}" -eq "tag") { $tag = "${{ github.ref_name }}" }
+          if (-not $tag) { $tag = "v$env:VERSION" }
+          "TAG=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "Release tag: $tag"
+
+      - name: Dang Release kem KinPhim.exe va checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $notes = "KinPhim $env:VERSION - ban Windows tu cap nhat. App se tu tai file KinPhim.exe nay khi co ban moi."
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG KinPhim.exe KinPhim.exe.sha256 --clobber
+            gh release edit $env:TAG --title "KinPhim $env:VERSION" --notes $notes
+          } else {
+            gh release create $env:TAG KinPhim.exe KinPhim.exe.sha256 --title "KinPhim $env:VERSION" --notes $notes --target $env:GITHUB_SHA
+          }
