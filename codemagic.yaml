@@ -1,0 +1,51 @@
+# Codemagic: build iOS tren cloud (khong can may Mac) va day len TestFlight.
+# Truoc khi dung: doc README.md muc "iOS / TestFlight bang Codemagic".
+# Can cau hinh trong Codemagic UI:
+#  - Ket noi App Store Connect API key (Integrations > App Store Connect)
+#  - Bien moi truong APP_STORE_APPLE_ID = Apple ID cua app (so, trong App Store Connect)
+#  - Code signing: chon "Automatic" voi API key o tren, bundle id com.kinphim.app
+#    (doi bundle id trong capacitor.config.json + package.json neu dung id khac)
+workflows:
+  ios-testflight:
+    name: KinPhim iOS -> TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.kinphim.app
+      vars:
+        XCODE_WORKSPACE: "ios/App/App.xcworkspace"
+        XCODE_SCHEME: "App"
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Cai dependencies
+        script: npm install
+      - name: Build web + them iOS + sync Capacitor
+        script: |
+          npm run build
+          npx cap add ios || true
+          npx cap sync ios
+      - name: Cai Pods
+        script: cd ios/App && pod install
+      - name: Tang build number
+        script: |
+          cd ios/App
+          agvtool new-version -all $(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID") + 1))
+      - name: Build IPA (ky bang App Store Connect API key)
+        script: |
+          xcode-project use-profiles
+          xcode-project build-ipa \
+            --workspace "$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Internal Testers
