@@ -1,6 +1,6 @@
 {
   "name": "kinphim",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "description": "KinPhim - App xem phim Windows (Electron) + iPhone (Capacitor/TestFlight) tu API KKPhim va NguonC, khong quang cao, tu cap nhat phim moi",
   "main": "electron/main.cjs",
   "type": "module",
